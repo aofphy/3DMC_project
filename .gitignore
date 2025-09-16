@@ -1,0 +1,81 @@
+# 3DMC Project .gitignore
+
+# Large simulation result files
+*.npy
+*.bin
+
+# Result directories
+results_*/
+manuscript_simulation_results*/
+mmc*/
+mcxcl*/
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Environment files
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Large data files
+*.zip
+*.tar.gz
+*.tgz
+
+# Keep small result files but ignore large ones
+!summary_metrics.*
+!*_metrics.json
+!run_config.json
+!*.png
+!*.svg
+!*.csv
+!*.md
+!*.tex
+!*.html
+
+# Temporary files
+*.tmp
+*.temp
+*.log

@@ -1,0 +1,35 @@
+{
+  "timestamp": "2025-09-16 06:38:43",
+  "args": {
+    "geom": "ACN-4",
+    "vox_um": 25.0,
+    "height_mm": 0.41,
+    "lambda_nm": 365.0,
+    "mu_s": 10.0,
+    "g": 0.8,
+    "n": 1.34,
+    "photons": 50000,
+    "abs_csv": "absorption_coefficient_spectrum.csv",
+    "h2_csv": "H2_rate_vs_thickness.csv",
+    "catalyst_csv": null,
+    "outdir": "test_output"
+  },
+  "files": {
+    "abs_csv": "absorption_coefficient_spectrum.csv",
+    "h2_csv": "H2_rate_vs_thickness.csv",
+    "catalyst_csv": null,
+    "stls": {
+      "ACN-2": "ACN-2.stl",
+      "ACN-4": "ACN-4.stl",
+      "ACN-6": "ACN-6.stl"
+    }
+  },
+  "hashes": {
+    "abs_csv": "99eea400b96045d86b6584029e6f2b7b7b5fb8b83e08bc78ed83cd8e391d10e8",
+    "h2_csv": "eaec467fe01e2deeaacb1f492c4886370ca3f9e40d0848444ce2a0299d4bf111"
+  },
+  "versions": {
+    "numpy": "2.3.2",
+    "pandas": "2.3.0"
+  }
+}

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>การทดลองวงจรไฟฟ้าอย่างง่าย (Interactive)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Educational Blue & Neutral Gray -->
+    <!-- Application Structure Plan: The application is designed as a virtual lab with three main sections: 1. Setup & Circuit Diagram: Allows users to choose a voltage and see the circuit context. 2. Interactive Experiment: Users select virtual resistors, which populates a data table with simulated measurements, instantly calculating results based on Ohm's Law. 3. Analysis & Visualization: The collected data is automatically plotted on two charts (a comparison bar chart and a relationship scatter plot) for easy analysis. This structure transforms a static worksheet into an engaging, hands-on experience, allowing users to explore cause-and-effect relationships dynamically rather than through manual, sequential steps. The user flow encourages experimentation and reinforces learning objectives more effectively. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Comparing different resistance values (from color code, measurement, calculation). Goal: Compare. Viz/Presentation: Grouped Bar Chart. Interaction: Chart updates automatically when a resistor is 'tested'. Justification: Clearly visualizes the small differences between the ideal, measured, and calculated values, demonstrating the accuracy of Ohm's Law. Library: Chart.js.
+        - Report Info: Relationship between Voltage, Current, and Resistance. Goal: Relationships. Viz/Presentation: Scatter Plot (Current vs. Voltage). Interaction: Data points are added to the plot as each resistor is tested. Justification: Provides compelling visual proof of the linear relationship described by Ohm's Law. Library: Chart.js.
+        - Report Info: The experimental circuit. Goal: Organize/Inform. Viz/Presentation: Interactive circuit diagram built with HTML/CSS. Interaction: The resistor's color bands change based on user selection. Justification: Gives immediate visual feedback and context for the component being tested. Method: HTML/CSS.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body { font-family: 'Sarabun', sans-serif; }
+        .chart-container { position: relative; width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; height: 320px; max-height: 40vh; }
+        .resistor-body { width: 150px; height: 50px; background-color: #f2d7b5; border: 2px solid #a67b5b; border-radius: 15px; position: relative; display: flex; justify-content: center; align-items: center; }
+        .resistor-wire { width: 50px; height: 2px; background-color: #808080; }
+        .resistor-band { width: 12px; height: 100%; }
+        .color-map {
+            'black': '#000000', 'brown': '#a52a2a', 'red': '#ff0000', 'orange': '#ffa500', 
+            'yellow': '#ffff00', 'green': '#008000', 'blue': '#0000ff', 'violet': '#ee82ee', 
+            'grey': '#808080', 'white': '#ffffff', 'gold': '#ffd700', 'silver': '#c0c0c0'
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-blue-700">กิจกรรมการทดลอง: วงจรไฟฟ้าอย่างง่าย</h1>
+            <p class="text-lg text-slate-600 mt-2">สำรวจกฎของโอห์มแบบอินเทอร์แอคทีฟ</p>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            
+            <div class="space-y-6">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold mb-4">1. ตั้งค่าและวงจร</h2>
+                    <p class="mb-4">เริ่มต้นด้วยการตั้งค่าแหล่งจ่ายไฟและทำความเข้าใจวงจรพื้นฐาน แหล่งจ่ายไฟจะให้แรงดันไฟฟ้า (V) คงที่ และเมื่อเราเปลี่ยนตัวต้านทาน (R) ค่ากระแสไฟฟ้า (I) ที่ไหลในวงจรก็จะเปลี่ยนแปลงไปตามกฎของโอห์ม (V = IR)</p>
+                    
+                    <div class="mb-6">
+                        <label for="voltage-slider" class="block font-bold mb-2">เลือกแรงดันไฟฟ้า (Voltage): <span id="voltage-value" class="text-blue-600">9.0</span> V</label>
+                        <input type="range" id="voltage-slider" min="1.5" max="12" value="9" step="1.5" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+
+                    <div class="flex items-center justify-center flex-col">
+                         <div class="flex items-center justify-center w-full mb-2">
+                            <div class="font-bold text-2xl mr-4">+</div>
+                            <div class="w-24 h-16 bg-blue-400 border-4 border-blue-600 rounded-lg flex items-center justify-center text-white font-bold text-lg" id="battery-label">9V</div>
+                            <div class="font-bold text-2xl ml-4">-</div>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-4">แหล่งจ่ายไฟ</p>
+                        <div class="flex items-center justify-center w-full">
+                            <div class="resistor-wire"></div>
+                            <div class="resistor-body" id="resistor-visual">
+                                <div class="resistor-band" style="background-color: #a52a2a;"></div>
+                                <div class="resistor-band ml-2" style="background-color: #000000;"></div>
+                                <div class="resistor-band ml-2" style="background-color: #ff0000;"></div>
+                                <div class="resistor-band ml-4" style="background-color: #ffd700;"></div>
+                            </div>
+                            <div class="resistor-wire"></div>
+                        </div>
+                        <p id="resistor-label" class="mt-2 text-slate-500">ตัวต้านทาน: 1 kΩ</p>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold mb-4">2. เลือกตัวต้านทานเพื่อทดลอง</h2>
+                    <p class="mb-4">คลิกที่ตัวต้านทานด้านล่างเพื่อนำมาต่อในวงจร จากนั้นระบบจะทำการ "วัดค่า" และบันทึกผลลงในตารางโดยอัตโนมัติ</p>
+                    <div id="resistor-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-6">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold mb-4">3. ตารางบันทึกผลการทดลอง</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left text-slate-500">
+                            <thead class="text-xs text-slate-700 uppercase bg-slate-100">
+                                <tr>
+                                    <th scope="col" class="px-4 py-3">ลำดับ</th>
+                                    <th scope="col" class="px-4 py-3">R จากแถบสี (Ω)</th>
+                                    <th scope="col" class="px-4 py-3">R ที่วัดได้ (Ω)</th>
+                                    <th scope="col" class="px-4 py-3">ความต่างศักย์ (V)</th>
+                                    <th scope="col" class="px-4 py-3">กระแสไฟฟ้า (mA)</th>
+                                    <th scope="col" class="px-4 py-3">R คำนวณ (V/I) (Ω)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-table">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <h2 class="text-2xl font-bold mb-4">4. วิเคราะห์ผลผ่านกราฟ</h2>
+                    <p class="mb-4">กราฟนี้จะช่วยให้เห็นภาพความสัมพันธ์ของข้อมูลที่ได้จากการทดลองได้ชัดเจนยิ่งขึ้น</p>
+                    <div>
+                        <h3 class="font-bold text-center mb-2">เปรียบเทียบค่าความต้านทาน</h3>
+                        <div class="chart-container">
+                            <canvas id="resistance-chart"></canvas>
+                        </div>
+                    </div>
+                    <div class="mt-8">
+                        <h3 class="font-bold text-center mb-2">ความสัมพันธ์ระหว่างกระแสไฟฟ้าและแรงดันไฟฟ้า</h3>
+                         <div class="chart-container">
+                            <canvas id="ohm-law-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const resistorData = [
+            { id: 1, name: '220 Ω', colorValue: 220, measuredValue: 218, colors: ['red', 'red', 'brown', 'gold'] },
+            { id: 2, name: '470 Ω', colorValue: 470, measuredValue: 472, colors: ['yellow', 'violet', 'brown', 'gold'] },
+            { id: 3, name: '1 kΩ', colorValue: 1000, measuredValue: 995, colors: ['brown', 'black', 'red', 'gold'] },
+            { id: 4, name: '10 kΩ', colorValue: 10000, measuredValue: 10100, colors: ['brown', 'black', 'orange', 'gold'] },
+            { id: 5, name: '100 kΩ', colorValue: 100000, measuredValue: 99200, colors: ['brown', 'black', 'yellow', 'gold'] }
+        ];
+
+        const colorMap = {
+            'black': '#27272a', 'brown': '#a16207', 'red': '#dc2626', 'orange': '#f97316', 
+            'yellow': '#facc15', 'green': '#16a34a', 'blue': '#2563eb', 'violet': '#9333ea', 
+            'grey': '#6b7280', 'white': '#f9fafb', 'gold': '#ca8a04', 'silver': '#a1a1aa'
+        };
+
+        let voltage = 9.0;
+        let experimentResults = [];
+        
+        const voltageSlider = document.getElementById('voltage-slider');
+        const voltageValueEl = document.getElementById('voltage-value');
+        const batteryLabelEl = document.getElementById('battery-label');
+        const resistorButtonsEl = document.getElementById('resistor-buttons');
+        const resultsTableEl = document.getElementById('results-table');
+        const resistorVisualEl = document.getElementById('resistor-visual');
+        const resistorLabelEl = document.getElementById('resistor-label');
+
+        let resistanceChart, ohmLawChart;
+
+        function init() {
+            voltageSlider.addEventListener('input', (e) => {
+                voltage = parseFloat(e.target.value);
+                voltageValueEl.textContent = voltage.toFixed(1);
+                batteryLabelEl.textContent = `${voltage.toFixed(1)}V`;
+                recalculateAllResults();
+            });
+
+            resistorData.forEach(r => {
+                const button = document.createElement('button');
+                button.textContent = r.name;
+                button.className = 'p-4 bg-slate-100 hover:bg-blue-100 rounded-lg font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500';
+                button.onclick = () => runExperiment(r.id);
+                resistorButtonsEl.appendChild(button);
+                
+                const row = document.createElement('tr');
+                row.id = `row-${r.id}`;
+                row.className = 'bg-white border-b hover:bg-slate-50';
+                row.innerHTML = `<td class="px-4 py-3 font-medium text-slate-900">${r.id}</td>` + '<td>-</td>'.repeat(5);
+                resultsTableEl.appendChild(row);
+            });
+            
+            initCharts();
+            runExperiment(3); 
+        }
+
+        function runExperiment(resistorId) {
+            const resistor = resistorData.find(r => r.id === resistorId);
+            if (!resistor) return;
+
+            const current = (voltage / resistor.measuredValue) * 1000; // in mA
+            const calculatedR = (voltage / (current / 1000)).toFixed(0);
+
+            let result = experimentResults.find(r => r.id === resistorId);
+            if (result) {
+                result.voltage = voltage.toFixed(2);
+                result.current = current.toFixed(2);
+                result.calculatedR = calculatedR;
+            } else {
+                experimentResults.push({
+                    id: resistor.id,
+                    name: resistor.name,
+                    colorR: resistor.colorValue,
+                    measuredR: resistor.measuredValue,
+                    voltage: voltage.toFixed(2),
+                    current: current.toFixed(2),
+                    calculatedR: calculatedR,
+                });
+            }
+
+            updateResistorVisual(resistor);
+            updateTableRow(resistorId);
+            updateCharts();
+        }
+
+        function recalculateAllResults() {
+            if (experimentResults.length === 0) return;
+            experimentResults.forEach(result => {
+                const resistor = resistorData.find(r => r.id === result.id);
+                const current = (voltage / resistor.measuredValue) * 1000;
+                const calculatedR = (voltage / (current / 1000)).toFixed(0);
+                result.voltage = voltage.toFixed(2);
+                result.current = current.toFixed(2);
+                result.calculatedR = calculatedR;
+                updateTableRow(result.id);
+            });
+            updateCharts();
+        }
+
+        function updateResistorVisual(resistor) {
+            resistorVisualEl.innerHTML = '';
+            resistor.colors.forEach((color, index) => {
+                const band = document.createElement('div');
+                band.className = 'resistor-band';
+                band.style.backgroundColor = colorMap[color];
+                if (index === 2) {
+                    band.classList.add('ml-2');
+                }
+                if (index > 0 && index < 3) {
+                     band.classList.add('ml-2');
+                }
+                 if(index === 3){
+                     band.classList.add('ml-4');
+                 }
+                resistorVisualEl.appendChild(band);
+            });
+            resistorLabelEl.textContent = `ตัวต้านทาน: ${resistor.name}`;
+        }
+
+        function updateTableRow(resistorId) {
+            const result = experimentResults.find(r => r.id === resistorId);
+            const resistor = resistorData.find(r => r.id === resistorId);
+            if (!result || !resistor) return;
+            
+            const row = document.getElementById(`row-${resistorId}`);
+            row.innerHTML = `
+                <td class="px-4 py-3 font-medium text-slate-900">${resistor.id}</td>
+                <td class="px-4 py-3">${resistor.colorValue.toLocaleString()}</td>
+                <td class="px-4 py-3">${resistor.measuredValue.toLocaleString()}</td>
+                <td class="px-4 py-3">${result.voltage}</td>
+                <td class="px-4 py-3">${result.current}</td>
+                <td class="px-4 py-3">${Number(result.calculatedR).toLocaleString()}</td>
+            `;
+        }
+        
+        function initCharts() {
+            const ctxResistance = document.getElementById('resistance-chart').getContext('2d');
+            resistanceChart = new Chart(ctxResistance, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'R จากแถบสี', data: [], backgroundColor: 'rgba(54, 162, 235, 0.6)', borderColor: 'rgba(54, 162, 235, 1)', borderWidth: 1 },
+                        { label: 'R ที่วัดได้', data: [], backgroundColor: 'rgba(75, 192, 192, 0.6)', borderColor: 'rgba(75, 192, 192, 1)', borderWidth: 1 },
+                        { label: 'R คำนวณ (V/I)', data: [], backgroundColor: 'rgba(255, 99, 132, 0.6)', borderColor: 'rgba(255, 99, 132, 1)', borderWidth: 1 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true, type: 'logarithmic', title: { display: true, text: 'ค่าความต้านทาน (Ω) - Log Scale' } }, x: { title: { display: true, text: 'ตัวต้านทาน' } } }
+                }
+            });
+
+            const ctxOhmLaw = document.getElementById('ohm-law-chart').getContext('2d');
+            ohmLawChart = new Chart(ctxOhmLaw, {
+                type: 'scatter',
+                data: {
+                    datasets: [{
+                        label: 'ข้อมูลการทดลอง (V vs I)',
+                        data: [],
+                        backgroundColor: 'rgba(255, 99, 132, 0.8)'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { type: 'linear', position: 'bottom', title: { display: true, text: 'ความต่างศักย์ (V)' } },
+                        y: { title: { display: true, text: 'กระแสไฟฟ้า (mA)' } }
+                    }
+                }
+            });
+        }
+        
+        function updateCharts() {
+            const sortedResults = [...experimentResults].sort((a, b) => a.id - b.id);
+            
+            resistanceChart.data.labels = sortedResults.map(r => r.name);
+            resistanceChart.data.datasets[0].data = sortedResults.map(r => r.colorR);
+            resistanceChart.data.datasets[1].data = sortedResults.map(r => r.measuredR);
+            resistanceChart.data.datasets[2].data = sortedResults.map(r => r.calculatedR);
+            resistanceChart.update();
+
+            ohmLawChart.data.datasets[0].data = sortedResults.map(r => ({ x: r.voltage, y: r.current }));
+            ohmLawChart.update();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>

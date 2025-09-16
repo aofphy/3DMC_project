@@ -1,0 +1,50 @@
+{
+  "timestamp": "2025-08-01 18:21:19",
+  "args": {
+    "mode": "stl",
+    "geom": "ALL",
+    "photons": 20000000,
+    "batches": 40,
+    "jobs": 1,
+    "vox_um": 25.0,
+    "height_mm": 0.41,
+    "lambda_nm": 365.0,
+    "mu_s": 15.0,
+    "g": 0.9,
+    "n": 1.34,
+    "seed": 1234,
+    "abs_csv": "absorption_coefficient_spectrum.csv",
+    "h2_csv": "H2_rate_vs_thickness.csv",
+    "catalyst_csv": "ACN_catalyst_loading.csv",
+    "outdir": "results_v3",
+    "wl_min": 300.0,
+    "wl_max": 800.0,
+    "broadband": "none",
+    "spectrum_csv": null,
+    "run_main": true,
+    "run_sweeps": true,
+    "sweep_mus": "0,5,10,15,20",
+    "sweep_g": "0,0.4,0.5,0.9",
+    "sweep_photons": 500000
+  },
+  "mu_a": 56.17073170731707,
+  "files": {
+    "abs_csv": "absorption_coefficient_spectrum.csv",
+    "h2_csv": "H2_rate_vs_thickness.csv",
+    "catalyst_csv": "ACN_catalyst_loading.csv",
+    "stls": {
+      "ACN-2": "ACN-2.stl",
+      "ACN-4": "ACN-4.stl",
+      "ACN-6": "ACN-6.stl"
+    }
+  },
+  "hashes": {
+    "abs_csv": "99eea400b96045d86b6584029e6f2b7b7b5fb8b83e08bc78ed83cd8e391d10e8",
+    "h2_csv": "ad333d9dbb52b857bbd3d43b449bd52d5c64b58ce02b165332fa18c07bba7881",
+    "catalyst_csv": "3c738601e0a1c234b87605d46e85ddfe22731497a96ba43d48a901e42c37fc59"
+  },
+  "versions": {
+    "numpy": "2.2.6",
+    "pandas": "2.3.0"
+  }
+}

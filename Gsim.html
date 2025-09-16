@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monte Carlo Light Distribution Simulation</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c; /* Dark background */
+            color: #e2e8f0; /* Light text */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #app-container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+            background-color: #2d3748; /* Slightly lighter dark background for container */
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 24px;
+        }
+        #controls-and-canvas {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        @media (min-width: 768px) {
+            #controls-and-canvas {
+                flex-direction: row;
+            }
+        }
+        #controls {
+            flex: 1;
+            padding: 20px;
+            background-color: #4a5568;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        #simulation-canvas-container {
+            flex: 2;
+            min-height: 400px; /* Minimum height for canvas */
+            background-color: #1a202c;
+            border-radius: 8px;
+            overflow: hidden;
+            position: relative;
+        }
+        #loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
+            font-size: 1.2rem;
+            z-index: 10;
+            border-radius: 8px;
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+        .input-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #cbd5e0;
+        }
+        .input-group input[type="number"],
+        .input-group input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border-radius: 6px;
+            border: 1px solid #718096;
+            background-color: #2d3748;
+            color: #e2e8f0;
+            outline: none;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.1);
+        }
+        .input-group input[type="number"]:focus,
+        .input-group input[type="file"]:focus {
+            border-color: #63b3ed;
+            box-shadow: 0 0 0 3px rgba(99, 179, 237, 0.5);
+        }
+        .input-group input[type="file"] {
+            padding-top: 8px;
+        }
+        button {
+            width: 100%;
+            padding: 12px 20px;
+            background-color: #4299e1; /* Blue */
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.3s ease, transform 0.1s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #3182ce; /* Darker blue on hover */
+            transform: translateY(-1px);
+        }
+        button:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+        button:disabled {
+            background-color: #718096; /* Grey when disabled */
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .button-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app-container">
+        <h1 class="text-3xl font-bold text-center text-blue-300 mb-6">Monte Carlo Light Distribution Simulation</h1>
+        <div id="controls-and-canvas">
+            <div id="controls">
+                <h2 class="text-xl font-semibold mb-4 text-blue-200">Simulation Parameters</h2>
+
+                <div class="input-group">
+                    <label for="stl-file-input">Load 3D Model (.STL)</label>
+                    <input type="file" id="stl-file-input" accept=".stl">
+                </div>
+
+                <div class="input-group">
+                    <label for="voxel-resolution">Voxel Resolution (e.g., 20 = 20x20x20 grid)</label>
+                    <input type="number" id="voxel-resolution" value="30" step="1" min="5" max="60">
+                </div>
+
+                <div class="input-group">
+                    <label for="absorption-coefficient">Absorption Coefficient ($\mu_a$, $cm^{-1}$)</label>
+                    <input type="number" id="absorption-coefficient" value="0.1" step="0.01" min="0">
+                </div>
+
+                <div class="input-group">
+                    <label for="scattering-coefficient">Scattering Coefficient ($\mu_s$, $cm^{-1}$)</label>
+                    <input type="number" id="scattering-coefficient" value="10" step="0.1" min="0">
+                </div>
+
+                <div class="input-group">
+                    <label for="anisotropy-factor">Anisotropy Factor ($g$, -1 to 1)</label>
+                    <input type="number" id="anisotropy-factor" value="0.8" step="0.01" min="-1" max="1">
+                </div>
+
+                <div class="input-group">
+                    <label for="num-photons">Number of Photons</label>
+                    <input type="number" id="num-photons" value="200000" step="10000" min="1000">
+                </div>
+
+                <div class="button-group">
+                    <button id="start-simulation-btn">Start Simulation</button>
+                    <button id="reset-simulation-btn">Reset View</button>
+                    <button id="clear-model-btn">Clear Model</button>
+                    <button id="export-results-btn" disabled>Export Results</button> <!-- New Button -->
+                </div>
+                <div class="mt-4 text-sm text-gray-400">
+                    <p>
+                        Upload an STL file. Red voxels indicate high light absorption, blue indicates low.
+                    </p>
+                    <p class="mt-2">
+                        Rotate the view with your mouse. Higher voxel resolution or photon count increases accuracy but takes longer.
+                    </p>
+                </div>
+            </div>
+            <div id="simulation-canvas-container">
+                <div id="loading-overlay" class="hidden">
+                    <div class="spinner"></div>
+                    <span class="mt-4" id="loading-text">Loading model...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- OrbitControls for camera interaction -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- STLLoader for loading STL files -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+
+    <script>
+        // Basic Three.js setup
+        let scene, camera, renderer, controls;
+        let voxelGrid = []; // Stores absorption count for each active voxel
+        let voxelMeshes = []; // Stores the Three.js mesh for each active voxel
+        let activeVoxelCoordinates = []; // Stores {x, y, z} coordinates for active voxels
+        let stlMesh = null; // Stores the loaded STL mesh
+        let maxAbsorption = 0; // To normalize absorption for coloring
+
+        let simulationHasRun = false; // Flag to track if simulation has run
+        let voxelSize; // Calculated based on structureDim and loaded model size
+        let structureDim; // Number of voxels along one side of the bounding box
+        let boundingBoxMin = new THREE.Vector3();
+        let boundingBoxMax = new THREE.Vector3();
+
+        const container = document.getElementById('simulation-canvas-container');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+
+        function init3D() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a202c); // Dark background for the scene
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(20, 20, 20); // Initial position, will adjust based on model
+            camera.lookAt(new THREE.Vector3(0, 0, 0));
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls
+            // Ensure OrbitControls is initialized correctly. It extends THREE.
+            try {
+                if (typeof THREE.OrbitControls !== 'function') {
+                    throw new Error("THREE.OrbitControls is not loaded or not a function. Please check the CDN link for OrbitControls and ensure it's loaded after Three.js core.");
+                }
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true; // Animate controls
+                controls.dampingFactor = 0.05;
+                controls.screenSpacePanning = false;
+                controls.minDistance = 5;
+                controls.maxDistance = 200; // Increased max distance
+            } catch (e) {
+                console.error("Failed to initialize OrbitControls:", e);
+                alert("Critical Error: Camera controls (OrbitControls) could not be initialized. The simulation may not be interactive. " + e.message);
+                // `controls` will remain undefined or its initial value.
+                // The animate loop will check for this.
+            }
+
+           // Lights
+            const ambientLight = new THREE.AmbientLight(0x404040); // Soft white light
+            scene.add(ambientLight);
+            const directionalLight1 = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight1.position.set(10, 10, 10).normalize();
+            scene.add(directionalLight1);
+            const directionalLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+            directionalLight2.position.set(-10, -10, -10).normalize();
+            scene.add(directionalLight2);
+
+
+            // Initial render
+            animate();
+
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Reset view button listener
+            document.getElementById('reset-simulation-btn').addEventListener('click', resetCamera);
+        }
+
+
+        function onWindowResize() {
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            if (controls) { // Only update controls if they were successfully initialized
+                controls.update();
+            }
+            renderer.render(scene, camera);
+        }
+
+        function resetCamera() {
+            // Adjust camera position based on the loaded model's bounding box
+            if (stlMesh) {
+                const boundingBox = new THREE.Box3().setFromObject(stlMesh);
+                const center = boundingBox.getCenter(new THREE.Vector3());
+                const size = boundingBox.getSize(new THREE.Vector3());
+                const maxDim = Math.max(size.x, size.y, size.z);
+                const fov = camera.fov * (Math.PI / 180);
+                const distance = Math.abs(maxDim / 2 / Math.tan(fov / 2)) * 1.5; // Factor 1.5 to give some padding
+
+                camera.position.set(center.x + distance, center.y + distance, center.z + distance);
+                camera.lookAt(center);
+            } else {
+                camera.position.set(20, 20, 20); // Default for no model
+                camera.lookAt(new THREE.Vector3(0, 0, 0));
+            }
+            if (controls) { // Only update controls if they exist
+                controls.update();
+            }
+        }
+
+        // --- STL Loading and Voxelization ---
+        document.getElementById('stl-file-input').addEventListener('change', loadSTL);
+        document.getElementById('clear-model-btn').addEventListener('click', clearModel);
+
+        function clearSceneObjects() {
+            voxelMeshes.forEach(mesh => scene.remove(mesh));
+            voxelMeshes = [];
+            activeVoxelCoordinates = [];
+            voxelGrid = [];
+            if (stlMesh) {
+                scene.remove(stlMesh);
+                stlMesh.geometry.dispose();
+                stlMesh.material.dispose();
+                stlMesh = null;
+            }
+            simulationHasRun = false; // Reset simulation flag
+            document.getElementById('export-results-btn').disabled = true; // Disable export button
+        }
+
+        function clearModel() {
+            clearSceneObjects();
+            resetCamera();
+            console.log("Model cleared.");
+        }
+
+
+        async function loadSTL(event) {
+            clearSceneObjects(); // Clear previous model and voxels
+
+            const file = event.target.files[0];
+            if (!file) {
+                return;
+            }
+
+            loadingOverlay.classList.remove('hidden');
+            loadingText.textContent = "Loading model...";
+            document.getElementById('start-simulation-btn').disabled = true;
+            document.getElementById('export-results-btn').disabled = true;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const loader = new THREE.STLLoader();
+                try {
+                    const geometry = loader.parse(e.target.result);
+                    geometry.computeBoundingBox();
+
+                    // Create mesh from loaded geometry
+                    stlMesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+                        color: 0x888888, // Grey color for the model itself
+                        transparent: true,
+                        opacity: 0.1, // Make the original model transparent
+                        side: THREE.DoubleSide
+                    }));
+                    scene.add(stlMesh);
+
+                    // Center the model and normalize its scale
+                    const bbox = stlMesh.geometry.boundingBox;
+                    const center = bbox.getCenter(new THREE.Vector3());
+                    const size = bbox.getSize(new THREE.Vector3());
+                    const maxDim = Math.max(size.x, size.y, size.z);
+
+                    if (maxDim === 0) {
+                        console.error("STL model has no dimensions or is invalid after parsing.");
+                        alert("The loaded STL model appears to be empty or invalid (zero dimensions). Cannot proceed with this model.");
+                        loadingOverlay.classList.add('hidden');
+                        document.getElementById('start-simulation-btn').disabled = true; // Keep disabled
+                        document.getElementById('export-results-btn').disabled = true;
+                        if (stlMesh) scene.remove(stlMesh); // Clean up
+                        stlMesh = null;
+                        return; // Abort loading
+                    }
+
+                    // Scale to fit within a reasonable range (e.g., 10-15 units world size)
+                    const targetSize = 15;
+                    const scaleFactor = targetSize / maxDim;
+                    stlMesh.scale.set(scaleFactor, scaleFactor, scaleFactor);
+                    stlMesh.position.sub(center.multiplyScalar(scaleFactor)); // Re-center after scaling
+                    // Ensure the model's base is at or near z=0 for consistent light source
+                    stlMesh.updateMatrixWorld(true); // Update matrix after scaling/positioning
+                    
+                    // Get the world bounding box after all transformations
+                    const worldBbox = new THREE.Box3().setFromObject(stlMesh);
+                    boundingBoxMin.copy(worldBbox.min);
+                    boundingBoxMax.copy(worldBbox.max);
+
+                    console.log("STL Loaded. World Bounding Box:", boundingBoxMin, boundingBoxMax);
+
+                    // Set camera to view the loaded model
+                    resetCamera();
+
+                    loadingText.textContent = "Voxelizing model...";
+                    // Pass the calculated world bounding box to the voxelization function
+                    await createVoxelGridForSTL(stlMesh, worldBbox);
+
+                    // Only enable if model is loaded AND voxels were created
+                    loadingOverlay.classList.add('hidden');
+                    if (stlMesh && activeVoxelCoordinates.length > 0) {
+                        document.getElementById('start-simulation-btn').disabled = false;
+                        console.log("Model loaded and voxelized successfully. Active voxels:", activeVoxelCoordinates.length);
+                    } else {
+                        document.getElementById('start-simulation-btn').disabled = true;
+                        if (!stlMesh) {
+                            console.warn("STL mesh is null after loading/voxelization attempt.");
+                        }
+                        if (activeVoxelCoordinates.length === 0) {
+                            const modelName = file ? file.name : "N/A"; // 'file' is from the 'loadSTL' event scope
+                            // 'structureDim' and 'voxelSize' are module-level variables updated by createVoxelGridForSTL
+                            console.warn(`Voxelization for model "${modelName}" resulted in 0 active voxels. Resolution: ${structureDim}, Calculated Voxel Size: ${voxelSize ? voxelSize.toFixed(4) : 'N/A'}. The model might be too thin for this resolution, or there was an issue identifying interior voxels.`);
+                            alert("Voxelization complete, but no active voxels were found within the model. The model might be too thin, or the voxel resolution might be too coarse. Try adjusting voxel resolution or using a different model.");
+                        }
+                    }
+
+                } catch (error) {
+                    console.error("Error loading STL:", error);
+                    alert("Failed to load STL file. Please check the file format. " + error.message);
+                    loadingOverlay.classList.add('hidden');
+                    document.getElementById('start-simulation-btn').disabled = true; // Ensure it's disabled on error
+                    document.getElementById('export-results-btn').disabled = true;
+                    if (stlMesh) scene.remove(stlMesh); // Clean up potentially partially loaded mesh
+                    stlMesh = null;
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Function to create a voxel grid based on the loaded STL geometry
+        async function createVoxelGridForSTL(modelMesh, worldModelBbox) { // Added worldModelBbox parameter
+            // Clear existing voxels
+            voxelMeshes.forEach(mesh => scene.remove(mesh));
+            voxelMeshes = [];
+            activeVoxelCoordinates = [];
+            voxelGrid = [];
+
+            structureDim = parseInt(document.getElementById('voxel-resolution').value, 10);
+            // Use the passed worldModelBbox for calculations
+            const bbox = worldModelBbox; 
+            const size = new THREE.Vector3().subVectors(bbox.max, bbox.min); // Size of the world bounding box
+            const maxWorldDim = Math.max(size.x, size.y, size.z);
+
+            if (maxWorldDim === 0) {
+                console.warn("Model's world bounding box has zero maximum dimension. Voxelization might be incorrect or produce no voxels.");
+                voxelSize = 1; // Default to a non-zero voxel size to prevent division by zero
+            } else {
+                voxelSize = maxWorldDim / structureDim;
+            }
+            if (voxelSize <= 0) { // Ensure voxelSize is positive
+                 console.warn(`Calculated voxelSize is non-positive (${voxelSize}). Defaulting to 1.`);
+                 voxelSize = 1; // Fallback to a sensible default
+            }
+
+            const tempGeometry = new THREE.BoxGeometry(voxelSize, voxelSize, voxelSize); // Use calculated voxelSize
+            const tempMaterial = new THREE.MeshLambertMaterial({
+                color: 0x0000ff, // Default to blue (low absorption)
+                transparent: true,
+                opacity: 0.1 // Make initial voxels slightly transparent
+            });
+
+            // Use Octree or similar for faster point-in-mesh check if needed for very complex models,
+            // but for typical STL and voxel resolutions, raycasting is demonstrative.
+            const raycaster = new THREE.Raycaster();
+
+            let count = 0;
+            const totalVoxelCandidates = structureDim * structureDim * structureDim;
+
+            // Initialize progress text for voxelization
+            if (totalVoxelCandidates > 0) {
+                loadingText.textContent = `Voxelizing model... (0.0%)`;
+            } else {
+                loadingText.textContent = `Voxelizing model... (No candidates)`; // Or handle as error
+            }
+            await new Promise(resolve => setTimeout(resolve, 0)); // Allow UI to update initial text
+
+            // Iterate over potential voxel positions within the model's bounding box
+            for (let z = 0; z < structureDim; z++) {
+                for (let y = 0; y < structureDim; y++) {
+                    // Check if voxelSize is valid before proceeding with inner loop
+                    if (voxelSize <= 0) {
+                        console.error("Voxel size is zero or negative, aborting voxelization for this row/column.");
+                        continue; 
+                    }
+
+                    for (let x = 0; x < structureDim; x++) {
+                        const voxelCenter = new THREE.Vector3(
+                            bbox.min.x + (x + 0.5) * voxelSize,
+                            bbox.min.y + (y + 0.5) * voxelSize,
+                            bbox.min.z + (z + 0.5) * voxelSize
+                        );
+
+                        // Point-in-mesh test: shoot rays in multiple directions for robustness
+                        const rayDirections = [
+                            new THREE.Vector3(1, 0, 0), new THREE.Vector3(-1, 0, 0),
+                            new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -1, 0),
+                            new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -1)
+                        ];
+                        let insideCount = 0;
+                        for (const dir of rayDirections) {
+                            raycaster.set(voxelCenter, dir);
+                            const intersects = raycaster.intersectObject(modelMesh, true);
+                            if (intersects.length % 2 === 1) {
+                                insideCount++;
+                            }
+                        }
+
+                        // If at least one ray indicates the center is inside, consider the voxel active.
+                        // This is more inclusive for thin or complex structures.
+                        // For a more conservative check (e.g., requiring a majority of rays to agree),
+                        // you could use a condition like `insideCount >= Math.ceil(rayDirections.length / 2)`.
+                        if (insideCount > 0) {
+                            const mesh = new THREE.Mesh(tempGeometry, tempMaterial.clone());
+                            mesh.position.copy(voxelCenter);
+                            scene.add(mesh);
+
+                            activeVoxelCoordinates.push({ x: x, y: y, z: z });
+                            voxelMeshes.push(mesh);
+                            voxelGrid.push(0); // Initialize absorption count
+                        }
+
+                        count++;
+                        // Update progress text periodically or on completion
+                        // Update more frequently for smoother visual progress, e.g., every 200-500 candidates
+                        const updateInterval = Math.max(1, Math.floor(totalVoxelCandidates / 100)); // Aim for ~100 updates
+                        if (count % updateInterval === 0 || count === totalVoxelCandidates) {
+                            if (totalVoxelCandidates > 0) {
+                                loadingText.textContent = `Voxelizing model... (${(count / totalVoxelCandidates * 100).toFixed(1)}%)`;
+                            }
+                            await new Promise(resolve => setTimeout(resolve, 0));
+                        }
+                    }
+                }
+            }
+            // Ensure final text is 100% if not already set
+            if (totalVoxelCandidates > 0 && loadingText.textContent !== `Voxelizing model... (100.0%)`) {
+                loadingText.textContent = `Voxelizing model... (100.0%)`;
+                await new Promise(resolve => setTimeout(resolve, 0));
+                }
+            }
+            // Ensure final text is 100% if not already set
+            if (totalVoxelCandidates > 0 && loadingText.textContent !== `Voxelizing model... (100.0%)`) {
+                loadingText.textContent = `Voxelizing model... (100.0%)`;
+                await new Promise(resolve => setTimeout(resolve, 0));
+            }
+        }
+
+
+        // Monte Carlo Simulation Core
+        async function runMonteCarloSimulation() {
+            console.log("Attempting to start simulation. stlMesh:", stlMesh ? "Exists" : "Null", "Active Voxels:", activeVoxelCoordinates.length);
+            if (!stlMesh || activeVoxelCoordinates.length === 0) {
+                let message = "Please load an STL model first and ensure it's successfully voxelized.";
+                if (!stlMesh) {
+                    message += " (STL model is not loaded).";
+                }
+                if (activeVoxelCoordinates.length === 0 && stlMesh) { // Check stlMesh to avoid redundant message part
+                    message += " (No active voxels found in the model for simulation).";
+                }
+                alert(message);
+                return;
+            }
+
+            loadingOverlay.classList.remove('hidden');
+            loadingText.textContent = "Simulating light distribution...";
+            document.getElementById('start-simulation-btn').disabled = true;
+            document.getElementById('export-results-btn').disabled = true; // Disable during simulation
+
+            // Get parameters from UI
+            const mu_a = parseFloat(document.getElementById('absorption-coefficient').value);
+            const mu_s = parseFloat(document.getElementById('scattering-coefficient').value);
+            const g = parseFloat(document.getElementById('anisotropy-factor').value);
+            const numPhotons = parseInt(document.getElementById('num-photons').value);
+
+            // Basic validation
+            if (isNaN(mu_a) || isNaN(mu_s) || isNaN(g) || isNaN(numPhotons) || numPhotons <= 0) {
+                console.error("Invalid simulation parameters.");
+                alert("Please enter valid numerical parameters for the simulation.");
+                loadingOverlay.classList.add('hidden');
+                document.getElementById('start-simulation-btn').disabled = false;
+                // Keep export disabled as simulation didn't run successfully
+                return;
+            }
+
+            // Reset absorption data and maxAbsorption for active voxels
+            voxelGrid.fill(0);
+            maxAbsorption = 0;
+
+            const totalCoeff = mu_a + mu_s;
+            // Albedo is not directly used in decision but conceptual for understanding
+            // const albedo = mu_s / totalCoeff; // Probability of scattering
+
+            // Light source: position relative to the top of the loaded STL's bounding box
+            const lightSourceOffset = 0.5; // Small offset above the highest point
+            const initialZ = boundingBoxMax.z + lightSourceOffset;
+
+            // Initial photon direction: straight down
+            const initialDir = new THREE.Vector3(0, 0, -1);
+
+            for (let i = 0; i < numPhotons; i++) {
+                // For a pencil beam, set a fixed initial XY position.
+                // Example: center of the top surface of the STL's bounding box.
+                const initialX = boundingBoxMin.x + (boundingBoxMax.x - boundingBoxMin.x) / 2.0;
+                const initialY = boundingBoxMin.y + (boundingBoxMax.y - boundingBoxMin.y) / 2.0;
+
+                let photonPos = new THREE.Vector3(initialX, initialY, initialZ);
+                let photonDir = initialDir.clone();
+
+                // Simulate photon path until it's absorbed or leaves the volume
+                while (true) {
+                    // Calculate path length
+                    let s;
+                    if (totalCoeff === 0) { // Handle case where both coeffs are zero (transparent material)
+                        s = Infinity;
+                    } else {
+                        s = -Math.log(Math.random()) / totalCoeff; // Distance to next interaction
+                    }
+
+                    // Move photon
+                    photonPos.add(photonDir.clone().multiplyScalar(s));
+
+                    // Convert world position to voxel coordinates (0 to structureDim-1 relative to bbox.min)
+                    let vx = Math.floor((photonPos.x - boundingBoxMin.x) / voxelSize);
+                    let vy = Math.floor((photonPos.y - boundingBoxMin.y) / voxelSize);
+                    let vz = Math.floor((photonPos.z - boundingBoxMin.z) / voxelSize);
+
+                    // Check if photon is outside the active voxel grid bounding box
+                    if (vx < 0 || vx >= structureDim || vy < 0 || vy >= structureDim || vz < 0 || vz >= structureDim) {
+                        break; // Photon exited the conceptual voxel grid bounds
+                    }
+
+                    // Find the index in our activeVoxelCoordinates array
+                    // This is inefficient. For a large grid, a 3D hash map or direct calculation is better.
+                    // For this demo, we can loop through `activeVoxelCoordinates`.
+                    let activeVoxelIndex = -1;
+                    for (let j = 0; j < activeVoxelCoordinates.length; j++) {
+                        const coord = activeVoxelCoordinates[j];
+                        if (coord.x === vx && coord.y === vy && coord.z === vz) {
+                            activeVoxelIndex = j;
+                            break;
+                        }
+                    }
+
+                    // If the photon is in an active (part of the model) voxel
+                    if (activeVoxelIndex !== -1) {
+                        // Decide if absorbed or scattered
+                        if (Math.random() < (mu_a / totalCoeff)) { // Absorbed
+                            voxelGrid[activeVoxelIndex]++; // Increment absorption count for this voxel
+                            if (voxelGrid[activeVoxelIndex] > maxAbsorption) {
+                                maxAbsorption = voxelGrid[activeVoxelIndex]; // Update maxAbsorption
+                            }
+                            break; // Photon absorbed, stop tracking
+                        } else { // Scattered
+                            // Henyey-Greenstein phase function for new direction
+                            let cosTheta;
+                            if (g === 0) { // Isotropic scattering
+                                cosTheta = 2 * Math.random() - 1;
+                            } else {
+                                // Henyey-Greenstein sampling
+                                // Handle g = +/-1 explicitly to avoid potential division by zero or NaN if Math.random() is 0
+                                if (g >= 0.999999) { // Effectively g = 1
+                                    cosTheta = 1.0;
+                                } else if (g <= -0.999999) { // Effectively g = -1
+                                    cosTheta = -1.0;
+                                } else {
+                                    const g2 = g * g;
+                                    const randVal = Math.random(); // Store random value to prevent 0/0 with (1-g+2gR)
+                                    const term_denom = (1 - g + 2 * g * randVal);
+                                    const hg_term = (term_denom === 0) ? 0 : (1 - g2) / term_denom; // Avoid division by zero
+                                    cosTheta = (1 / (2 * g)) * (1 + g2 - hg_term * hg_term);
+                                }
+                            }
+
+                            const sinTheta = Math.sqrt(Math.max(0, 1 - cosTheta * cosTheta)); // Ensure non-negative
+                            const phi = 2 * Math.PI * Math.random();
+
+                            // Rotate current photon direction based on new angles
+                            // First, find two orthogonal vectors to photonDir
+                            let axisX, axisY;
+                            if (Math.abs(photonDir.z) > 0.99) { // If photonDir is close to Z-axis
+                                axisX = new THREE.Vector3(1, 0, 0);
+                                axisY = new THREE.Vector3(0, 1, 0);
+                            } else {
+                                axisX = new THREE.Vector3().crossVectors(photonDir, new THREE.Vector3(0, 0, 1)).normalize();
+                                axisY = new THREE.Vector3().crossVectors(photonDir, axisX).normalize();
+                            }
+                            
+                            // Clamp cosTheta to prevent issues if it's slightly out of [-1, 1] due to floating point math
+                            cosTheta = Math.max(-1.0, Math.min(1.0, cosTheta));
+
+                            // Calculate new direction using cloned basis vectors to avoid unintended side-effects
+                            const term_photonDir = photonDir.clone().multiplyScalar(cosTheta);
+                            const term_axisX = axisX.clone().multiplyScalar(sinTheta * Math.cos(phi));
+                            const term_axisY = axisY.clone().multiplyScalar(sinTheta * Math.sin(phi));
+                            photonDir.copy(
+                                term_photonDir.add(term_axisX).add(term_axisY)
+                            ).normalize();
+                        }
+                    } else {
+                        // Photon is within the overall bounding box, but not in an active voxel of the model.
+                        // It continues through "empty" space (e.g., liquid resin outside the solid structure).
+                        // No interaction occurs, so we just continue the loop with the new photonPos and photonDir.
+                        // If it goes beyond the initialZ or below bbox.min.z, it should exit.
+                        if (photonPos.z > initialZ + 1 || photonPos.z < boundingBoxMin.z - 1) { // Exit if too far above/below
+                            break;
+                        }
+                    }
+                }
+
+                // Yield to event loop periodically to prevent browser freeze
+                if (i % 5000 === 0) { // Adjust yield frequency for performance
+                    loadingText.textContent = `Simulating light distribution... (${(i / numPhotons * 100).toFixed(1)}%)`;
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                }
+            }
+
+            // Visualize results
+            try {
+                console.logTimestamp("[RMC] Calling await updateVoxelColors()");
+                await updateVoxelColors();
+                console.logTimestamp("[RMC] updateVoxelColors() completed.");
+
+                console.logTimestamp("[RMC] Hiding loading overlay.");
+                loadingOverlay.classList.add('hidden');
+                console.logTimestamp("[RMC] Loading overlay hidden (DOM updated).");
+                document.getElementById('start-simulation-btn').disabled = false;
+                document.getElementById('export-results-btn').disabled = false; // Enable export after successful simulation
+                simulationHasRun = true;
+                console.logTimestamp("[RMC] Start button re-enabled.");
+            } catch (error) {
+                console.error("[RMC] Error after or during updateVoxelColors:", error);
+                alert("An error occurred while finalizing the visualization: " + error.message);
+                loadingOverlay.classList.add('hidden'); // Attempt to hide even on error
+                document.getElementById('start-simulation-btn').disabled = false; // Attempt to re-enable
+                // Keep export disabled if visualization failed
+            }
+        }
+
+        async function updateVoxelColors() {
+            console.logTimestamp("[UVC] updateVoxelColors started.");
+            const totalVoxelMeshes = voxelMeshes.length;
+            if (totalVoxelMeshes === 0) return;
+
+            // Apply colors based on absorption count
+            for (let i = 0; i < voxelMeshes.length; i++) {
+                const absorption = voxelGrid[i];
+                const mesh = voxelMeshes[i];
+
+                if (mesh) {
+                    if (absorption > 0 && maxAbsorption > 0) {
+                        // Normalize absorption to 0-1 range
+                        const normalizedAbsorption = absorption / maxAbsorption;
+                        // Interpolate color from blue (low) to red (high)
+                        const color = new THREE.Color(0x0000ff).lerp(new THREE.Color(0xff0000), normalizedAbsorption);
+                        mesh.material.color.copy(color);
+                        mesh.material.opacity = 0.8; // Make more opaque where absorption happened
+                    } else {
+                        // If no absorption, make it very transparent (or completely transparent)
+                        mesh.material.color.set(0x0000ff); // Reset to blue
+                        mesh.material.opacity = 0.05; // Almost invisible if no light reached
+                    }
+                }
+
+                if (i % 500 === 0 || i === totalVoxelMeshes - 1) { 
+                    loadingText.textContent = `Updating voxel colors... (${((i + 1) / totalVoxelMeshes * 100).toFixed(1)}%)`;
+                    await new Promise(resolve => setTimeout(resolve, 0)); // Yield to UI for text update
+                    renderer.render(scene, camera); // Explicitly render the scene with updated colors
+                }
+            }
+            console.logTimestamp("[UVC] updateVoxelColors finished loop.");
+        }
+
+        // --- Export Results ---
+        function exportResults() {
+            if (!simulationHasRun || activeVoxelCoordinates.length === 0) {
+                alert("No simulation results to export. Please run a simulation first.");
+                return;
+            }
+
+            const results = {
+                simulationParameters: {
+                    absorptionCoefficient: parseFloat(document.getElementById('absorption-coefficient').value),
+                    scatteringCoefficient: parseFloat(document.getElementById('scattering-coefficient').value),
+                    anisotropyFactor: parseFloat(document.getElementById('anisotropy-factor').value),
+                    numPhotons: parseInt(document.getElementById('num-photons').value),
+                    voxelResolution: structureDim
+                },
+                modelInfo: {
+                    voxelSize: voxelSize,
+                    boundingBoxMin: { x: boundingBoxMin.x, y: boundingBoxMin.y, z: boundingBoxMin.z },
+                    boundingBoxMax: { x: boundingBoxMax.x, y: boundingBoxMax.y, z: boundingBoxMax.z }
+                },
+                maxAbsorption: maxAbsorption,
+                activeVoxels: activeVoxelCoordinates.map((coord, index) => ({
+                    coordinates: coord, // {x, y, z} - voxel indices
+                    absorption: voxelGrid[index]
+                }))
+            };
+
+            const jsonString = JSON.stringify(results, null, 2); // Pretty print JSON
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'simulation_results.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            console.log("Results exported.");
+        }
+
+        document.getElementById('export-results-btn').addEventListener('click', exportResults);
+
+        // Initialize 3D scene on window load
+        window.onload = function() {
+            init3D();
+            // Helper for timestamped logs
+            window.console.logTimestamp = function(...args) {
+                const now = new Date();
+                const timeString = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}:${now.getSeconds().toString().padStart(2, '0')}.${now.getMilliseconds().toString().padStart(3, '0')}`;
+                console.log(`[${timeString}]`, ...args);
+            };
+            // Add event listener to the start button
+            document.getElementById('start-simulation-btn').addEventListener('click', runMonteCarloSimulation);
+        };
+    </script>
+</body>
+</html>
